@@ -1,0 +1,240 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+// LCD //
+LiquidCrystal_I2C lcd(0x27,16,2);
+
+// Pins //
+const int START_BUTTON_PIN = 7; 
+const int RESET_BUTTON_PIN = 4; 
+const int ANALOG_PH_VALUE_PIN = A0;
+const int LED_PIN_1 = 13;
+const int LED_PIN_2 = 12;
+const int LED_PIN_3 = 11;
+const int LED_PIN_4 = 10;
+
+float calibration_value = 21.34 - 0.7;
+int phval = 0; 
+unsigned long int avgval; 
+int buffer_arr[10],temp;
+
+float ph_act;
+
+
+
+// LED ANIMATIONS //
+void ledOn() {
+  for (int i = 10; i <= 13; i++) {
+    digitalWrite(i, HIGH);    
+  }  
+  delay(200);
+}
+
+void ledOff() {
+  for (int i = 10; i <= 13; i++) {
+    digitalWrite(i, LOW);    
+  }  
+}
+
+void ledSweepLeft() {
+  ledOff();
+  for (int i = 10; i <= 13; i++) {
+    digitalWrite(i, HIGH);    
+    delay(200);
+  }
+  delay(200);
+}
+
+void ledSweepRight() {
+  ledOff();
+  for (int i = 13; i >= 10; i--) {
+    digitalWrite(i, HIGH);    
+    delay(200);
+  }
+  delay(200);
+}
+
+void ledWin() {
+  for (int i = 13; i >= 10; i--) {
+    ledOff();
+    digitalWrite(i, HIGH);    
+    delay(50);
+  }
+  for (int i = 10; i <= 13; i++) {
+    ledOff();
+    digitalWrite(i, HIGH);    
+    delay(50);
+  }
+}
+
+
+
+
+
+
+
+
+void setup() {
+  pinMode(START_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(RESET_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(ANALOG_PH_VALUE_PIN, INPUT); 
+  pinMode(LED_PIN_1, OUTPUT);
+  pinMode(LED_PIN_2, OUTPUT);
+  pinMode(LED_PIN_3, OUTPUT);
+  pinMode(LED_PIN_4, OUTPUT);
+
+  
+  Serial.begin(9600);
+  lcd.begin();
+  ledSweepLeft();
+  lcd.print("Engineering");
+  lcd.setCursor(0,1);
+  lcd.print("Challenge");
+  ledSweepLeft();
+  ledSweepLeft();
+  ledSweepLeft();
+  ledSweepLeft();
+  lcd.setCursor(0,0);
+  lcd.clear();
+  lcd.print("Designed By");
+  lcd.setCursor(0,1);
+  lcd.print("Carson and Ryan");
+  ledSweepLeft();
+  ledSweepLeft();
+  ledSweepLeft();
+  ledSweepLeft();
+  delay(2000);
+  lcd.setCursor(0,0);
+  lcd.clear();
+  lcd.print("With help from");
+  lcd.setCursor(0,1);
+  lcd.print("Jes and Ethan");
+  delay(2000);
+  lcd.clear();
+  ledOff();
+  ledSweepRight();
+  ledOff();
+  lcd.print("Time: ");
+}
+
+
+
+
+
+
+
+
+
+
+
+
+float startingPh = 7.40;
+bool firstRun = true;
+
+int pH_Value; 
+float Voltage;
+float phOffset;
+float getPh() {
+ 
+ for(int i=0;i<10;i++) 
+ { 
+ buffer_arr[i]=analogRead(A0);
+ delay(30);
+ }
+ for(int i=0;i<9;i++)
+ {
+ for(int j=i+1;j<10;j++)
+ {
+ if(buffer_arr[i]>buffer_arr[j])
+ {
+ temp=buffer_arr[i];
+ buffer_arr[i]=buffer_arr[j];
+ buffer_arr[j]=temp;
+ }
+ }
+ }
+ avgval=0;
+ for(int i=2;i<8;i++)
+ avgval+=buffer_arr[i];
+ float volt=(float)avgval*5.0/1024/6; 
+ ph_act = -5.70 * volt + calibration_value;
+
+ 
+ if (firstRun) {
+  phOffset = -(-ph_act + startingPh);   
+  firstRun = false;
+ }
+ 
+ return ph_act - phOffset;
+}
+
+
+
+
+
+
+float currentTime = 0;
+float offset = 0;
+bool stopped = true;
+
+void startTimer() {
+  currentTime = millis();
+  offset = 0;
+  stopped = false;
+}
+
+void stopTimer() {
+  stopped = true;
+}
+
+void resetTimer() {
+  currentTime = millis();
+}
+
+float getTimeInSeconds() {
+  if (!stopped) {
+    offset = millis();
+    return (offset - currentTime) / 1000;
+  }
+  return (offset - currentTime) / 1000;
+}
+
+
+void printToScreen(float phValue) {
+  
+  // Timer does not work
+  lcd.setCursor(0, 0);
+  lcd.print ("Time:");
+  lcd.setCursor(6, 0);
+  lcd.print(getTimeInSeconds());
+  // Display PH //  
+  lcd.setCursor(0, 1);
+  lcd.print("Ph ");
+  lcd.print(phValue);
+}
+
+void loop() {
+  float currentPh = getPh();
+  
+  if (currentPh < 7) {
+    stopTimer();
+    ledWin();
+  } else {
+    ledOff();
+  }
+
+  // Timer-Start Button //
+  if (digitalRead(START_BUTTON_PIN) == 0 && currentPh > 7) {
+    lcd.clear();
+    startTimer();
+    firstRun = true;
+  }
+
+  if (digitalRead(RESET_BUTTON_PIN) == 0) {
+    stopTimer();
+    firstRun = true;
+  }
+  delay(20);
+
+
+ printToScreen(currentPh);
+}
